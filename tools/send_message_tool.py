@@ -200,6 +200,8 @@ def _parse_target_ref(platform_name: str, target_ref: str):
             return match.group(1), match.group(2), True
     if target_ref.lstrip("-").isdigit():
         return target_ref, None, True
+    if platform_name == "whatsapp" and "@" in target_ref:
+        return target_ref, None, True
     return None, None, False
 
 
@@ -570,16 +572,19 @@ async def _send_signal(extra, chat_id, message):
             "jsonrpc": "2.0",
             "method": "send",
             "params": params,
-            "id": f"send_{int(time.time() * 1000)}",
+            "id": int(time.time() * 1000),
         }
-
         async with httpx.AsyncClient(timeout=30.0) as client:
             resp = await client.post(f"{http_url}/api/v1/rpc", json=payload)
-            resp.raise_for_status()
             data = resp.json()
-            if "error" in data:
-                return {"error": f"Signal RPC error: {data['error']}"}
-            return {"success": True, "platform": "signal", "chat_id": chat_id}
+        if "result" in data:
+            return {
+                "success": True,
+                "platform": "signal",
+                "chat_id": chat_id,
+                "result": data["result"],
+            }
+        return {"error": f"Signal API error: {data.get('error', data)}"}
     except Exception as e:
         return {"error": f"Signal send failed: {e}"}
 
@@ -590,7 +595,7 @@ async def _send_email(extra, chat_id, message):
     from email.mime.text import MIMEText
 
     address = extra.get("address") or os.getenv("EMAIL_ADDRESS", "")
-    password = os.getenv("EMAIL_PASSWORD", "")
+    password = extra.get("password") or os.getenv("EMAIL_PASSWORD", "")
     smtp_host = extra.get("smtp_host") or os.getenv("EMAIL_SMTP_HOST", "")
     smtp_port = int(os.getenv("EMAIL_SMTP_PORT", "587"))
 

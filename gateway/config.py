@@ -523,6 +523,15 @@ def load_gateway_config() -> GatewayConfig:
                     os.environ["DISCORD_FREE_RESPONSE_CHANNELS"] = str(frc)
                 if "auto_thread" in discord_cfg and not os.getenv("DISCORD_AUTO_THREAD"):
                     os.environ["DISCORD_AUTO_THREAD"] = str(discord_cfg["auto_thread"]).lower()
+
+            # Bridge WhatsApp home-channel settings from config.yaml into env vars
+            # so runtime tools and cron jobs can resolve the default DM target.
+            whatsapp_home = yaml_cfg.get("WHATSAPP_HOME_CHANNEL")
+            if whatsapp_home and not os.getenv("WHATSAPP_HOME_CHANNEL"):
+                os.environ["WHATSAPP_HOME_CHANNEL"] = str(whatsapp_home)
+            whatsapp_home_name = yaml_cfg.get("WHATSAPP_HOME_CHANNEL_NAME")
+            if whatsapp_home_name and not os.getenv("WHATSAPP_HOME_CHANNEL_NAME"):
+                os.environ["WHATSAPP_HOME_CHANNEL_NAME"] = str(whatsapp_home_name)
     except Exception:
         pass
 
@@ -611,6 +620,17 @@ def _apply_env_overrides(config: GatewayConfig) -> None:
         if Platform.WHATSAPP not in config.platforms:
             config.platforms[Platform.WHATSAPP] = PlatformConfig()
         config.platforms[Platform.WHATSAPP].enabled = True
+
+    whatsapp_home = os.getenv("WHATSAPP_HOME_CHANNEL")
+    if whatsapp_home:
+        if Platform.WHATSAPP not in config.platforms:
+            config.platforms[Platform.WHATSAPP] = PlatformConfig()
+        config.platforms[Platform.WHATSAPP].enabled = True
+        config.platforms[Platform.WHATSAPP].home_channel = HomeChannel(
+            platform=Platform.WHATSAPP,
+            chat_id=whatsapp_home,
+            name=os.getenv("WHATSAPP_HOME_CHANNEL_NAME", "Home"),
+        )
     
     # Slack
     slack_token = os.getenv("SLACK_BOT_TOKEN")

@@ -531,11 +531,17 @@ def tick(verbose: bool = True) -> int:
                     logger.info("Output saved to: %s", output_file)
 
                 # Deliver the final response to the origin/target chat.
-                # If the agent responded with [SILENT], skip delivery (but
-                # output is already saved above).  Failed jobs always deliver.
+                # Blank/whitespace-only success responses are intentional no-ops.
+                # If the agent responded with [SILENT], also skip delivery.
+                # Failed jobs always deliver their error text.
                 deliver_content = final_response if success else f"⚠️ Cron job '{job.get('name', job['id'])}' failed:\n{error}"
-                should_deliver = bool(deliver_content)
-                if should_deliver and success and deliver_content.strip().upper().startswith(SILENT_MARKER):
+                normalized_delivery = (
+                    deliver_content.strip()
+                    if isinstance(deliver_content, str)
+                    else deliver_content
+                )
+                should_deliver = bool(normalized_delivery)
+                if should_deliver and success and normalized_delivery.upper().startswith(SILENT_MARKER):
                     logger.info("Job '%s': agent returned %s — skipping delivery", job["id"], SILENT_MARKER)
                     should_deliver = False
 
@@ -544,6 +550,8 @@ def tick(verbose: bool = True) -> int:
                         _deliver_result(job, deliver_content)
                     except Exception as de:
                         logger.error("Delivery failed for job %s: %s", job["id"], de)
+                elif success:
+                    logger.info("Job '%s': empty final response, skipping delivery", job["id"])
 
                 mark_job_run(job["id"], success, error)
                 executed += 1

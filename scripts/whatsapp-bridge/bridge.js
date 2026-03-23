@@ -188,8 +188,9 @@ async function startSocket() {
         if (!isSelfChat) continue;
       }
 
-      // Check allowlist for messages from others (resolve LID → phone if needed)
-      if (!msg.key.fromMe && ALLOWED_USERS.length > 0) {
+      // Check allowlist for messages from others.
+      // Support wildcard allowlists and resolve LID → phone where possible.
+      if (!msg.key.fromMe && ALLOWED_USERS.length > 0 && !ALLOWED_USERS.includes('*')) {
         const resolvedNumber = lidToPhone[senderNumber] || senderNumber;
         if (!ALLOWED_USERS.includes(resolvedNumber)) continue;
       }
